@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Live Interliga Monitor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#f5f7fb;font-family:Arial,sans-serif}
+header{background:#142238;padding:22px 16px;border-bottom:1px solid #30415b}
+header small{color:#59d5a5;font-weight:bold;letter-spacing:2px}
+h1{font-size:25px;margin:8px 0 0}
+main{padding:15px;max-width:750px;margin:auto}
+.panel{background:#172438;border:1px solid #30415b;border-radius:16px;padding:16px;margin-bottom:14px}
+.status{display:flex;align-items:center;gap:12px}
+.dot{width:12px;height:12px;border-radius:50%;background:#e5a84c}
+.dot.ok{background:#59d5a5}
+.dot.bad{background:#ff7777}
+.muted{color:#aab8ca;font-size:13px;margin-top:5px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#59d5a5;color:#09251a;font-size:16px;font-weight:bold;margin:12px 0}
+h2{font-size:18px}
+h3{font-size:15px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:10px 7px;border-bottom:1px solid #30415b}
+th{color:#aab8ca}
+.notice{background:#382d1a;border:1px solid #78602f;color:#f6dfa9;border-radius:13px;padding:13px;font-size:13px;margin:15px 0}
+a{color:#59d5a5}
+footer{text-align:center;color:#aab8ca;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<small>KUŽELKÁŘSKÁ INTERLIGA</small>
+<h1>Live Interliga Monitor</h1>
+</header>
+<main>
+<section class="panel status">
+<span id="dot" class="dot"></span>
+<div>
+<strong id="status">Načítám stav…</strong>
+<div class="muted" id="checked">Čekám na kontrolu</div>
+</div>
+</section>
+
+<button onclick="loadData()">OBNOVIT VÝSLEDKY</button>
+
+<h2>Aktuální přehled utkání</h2>
+<div id="matches">
+<section class="panel">Načítám výsledky…</section>
+</div>
+
+<div class="notice">
+<strong>Upozornění:</strong> Monitor pouze čte veřejný výsledkový servis.
+Nic nezapisuje do oficiálních výsledků. Automatické rozpoznání tabulek
+zatím nemusí fungovat správně.
+</div>
+
+<section class="panel">
+<strong>Zdroj výsledků</strong>
+<p><a href="{{ source }}" target="_blank">Otevřít výsledkový servis Interligy</a></p>
+<div class="muted">Kontrola zdroje každých 15 sekund.</div>
+</section>
+<footer>Live Interliga Monitor · Mobilní verze</footer>
+</main>
+
+<script>
+function safe(value){
+ return String(value ?? "").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+async function loadData(){
+ try{
+  const response=await fetch("/api/status",{cache:"no-store"});
+  const data=await response.json();
+
+  document.getElementById("status").textContent=data.status || "Neznámý stav";
+  document.getElementById("checked").textContent=
+   "Poslední kontrola: "+(data.checked_at || "zatím neproběhla")+
+   (data.error ? " · "+data.error : "");
+
+  document.getElementById("dot").className=
+   "dot "+(data.error ? "bad" :
+   data.status==="Připojeno ke zdroji" ? "ok" : "");
+
+  const root=document.getElementById("matches");
+  root.innerHTML="";
+
+  if(!data.matches || !data.matches.length){
+   root.innerHTML='<section class="panel">Zatím nejsou rozpoznaná utkání.</section>';
+   return;
+  }
+
+  data.matches.forEach(group=>{
+   let html='<section class="panel"><h3>'+safe(group.title)+'</h3>';
+   html+='<div class="tablewrap"><table>';
+
+   if(group.headers && group.headers.length){
+    html+='<thead><tr>'+group.headers.map(x=>'<th>'+safe(x)+'</th>').join('')+'</tr></thead>';
+   }
+
+   html+='<tbody>';
+   (group.rows || []).forEach(row=>{
+    html+='<tr>'+row.map(x=>'<td>'+safe(x)+'</td>').join('')+'</tr>';
+   });
+   html+='</tbody></table></div></section>';
+
+   root.insertAdjacentHTML("beforeend",html);
+  });
+ }catch(error){
+  document.getElementById("status").textContent="Nelze načíst data";
+  document.getElementById("dot").className="dot bad";
+ }
+}
+
+loadData();
+setInterval(loadData,5000);
+</script>
+</body>
+</html>
